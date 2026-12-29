@@ -35,6 +35,19 @@ class VirtualDevice(ctk.CTk):
         )
         self.connect_btn.pack(pady=20)
 
+        self.protocol("WM_DELETE_WINDOW", self.on_close)
+        if sys.platform == "darwin":
+            self.createcommand("tk::mac::Quit", self.on_close)
+
+    def cleanup(self) -> None:
+        self.serial_driver.close()
+        self.socat_manager.stop()
+
+    def on_close(self) -> None:
+        self.cleanup()
+        if self.winfo_exists():
+            self.destroy()
+
     def toggle_connect(self) -> None:
         if not self.serial_driver.is_open:
             try:
@@ -48,11 +61,11 @@ class VirtualDevice(ctk.CTk):
                 self.port_label.configure(text=f"Serial Target Port:{user_port}")
                 self.connect_btn.configure(text="Disconnect")
             except Exception as e:
+                self.cleanup()
                 self.status_label.configure(text=f"Error: {e}", text_color="red")
 
         else:
-            self.serial_driver.close()
-            self.socat_manager.stop()
+            self.cleanup()
 
             self.status_label.configure(text="Status: Disconnected", text_color="red")
             self.port_label.configure(text="Serial Port: N/A")
@@ -62,7 +75,10 @@ class VirtualDevice(ctk.CTk):
 def main() -> None:
     ctk.set_appearance_mode("System")
     device = VirtualDevice()
-    device.mainloop()
+    try:
+        device.mainloop()
+    finally:
+        device.cleanup()
 
 
 if __name__ == "__main__":
