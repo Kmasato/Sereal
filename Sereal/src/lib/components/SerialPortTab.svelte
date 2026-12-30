@@ -175,9 +175,20 @@
         terminal.loadAddon(searchAddon);
 
         terminal.attachCustomKeyEventHandler((event: KeyboardEvent) => {
+            // Ctrl+F で検索バーを開く
             if (event.type === "keydown" && isSearchShortcut(event)) {
                 portStore.setActiveTab(clientId);
                 event.preventDefault();
+                return false;
+            }
+            // Ctrl+C で選択範囲をコピーする
+            if (
+                event.type === "keydown" &&
+                isCopyShortcut(event) &&
+                terminal?.hasSelection()
+            ) {
+                event.preventDefault();
+                copySelection();
                 return false;
             }
             return true;
@@ -245,6 +256,26 @@
             event.code === "KeyF" || event.key === "f" || event.key === "F";
         const isControlOrCmdKey = event.ctrlKey || event.metaKey;
         return isFKey && isControlOrCmdKey;
+    }
+
+    function isCopyShortcut(event: KeyboardEvent): boolean {
+        const isCKey =
+            event.code === "KeyC" || event.key === "c" || event.key === "C";
+        const isControlOrCmdKey = event.ctrlKey || event.metaKey;
+        return isCKey && isControlOrCmdKey && !event.altKey;
+    }
+
+    async function copySelection() {
+        if (!terminal || !terminal.hasSelection()) return;
+
+        const selection = terminal.getSelection();
+        if (!selection) return;
+
+        try {
+            await navigator.clipboard.writeText(selection);
+        } catch (e) {
+            console.error("Failed to copy selection:", e);
+        }
     }
 
     function toggleSearchBar() {
@@ -317,9 +348,9 @@
                 {#if availablePorts.length === 0}
                     <option value="">No ports detected</option>
                 {:else}
-                    {#if !selectedPort}<option value="" disabled hidden
-                            >Select Port</option
-                        >{/if}
+                    {#if !selectedPort}<option value="" disabled hidden>
+                            Select Port
+                        </option>{/if}
                     {#each availablePorts as port}
                         <option value={port}>{port}</option>
                     {/each}
