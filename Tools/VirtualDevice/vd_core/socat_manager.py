@@ -1,3 +1,4 @@
+from pathlib import Path
 import subprocess
 import time
 
@@ -11,12 +12,6 @@ class SocatManager:
     def start(self) -> tuple[str, str]:
         if self.process is not None:
             raise RuntimeError("Soccat is already running.")
-        cmd = ["socat", "-d", "-d", "pty,raw,echo=0", "pty,raw,echo=0"]
-        self.process = subprocess.Popen(cmd, stderr=subprocess.PIPE, text=True)
-
-        # ★ ヌルチェックを追加して Basedpyright の警告を解消
-        if self.process.stderr is None:
-            raise RuntimeError("Failed to open stderr stream of socat.")
 
         self.mock_port = "/tmp/vd_app"
         self.user_port = "/tmp/vd_port"
@@ -29,6 +24,10 @@ class SocatManager:
             f"pty,raw,echo=0,link={self.user_port}",
         ]
         self.process = subprocess.Popen(cmd, stderr=subprocess.PIPE, text=True)
+        if self.process.stderr is None:
+            self.stop()
+            raise RuntimeError("Failed to open stderr stream of socat.")
+
         time.sleep(0.5)
 
         return self.mock_port, self.user_port
@@ -40,7 +39,15 @@ class SocatManager:
                 _ = self.process.wait(timeout=2.0)
             except subprocess.TimeoutExpired:
                 self.process.kill()
+                _ = self.process.wait(timeout=2.0)
+            if self.process.stderr is not None:
+                self.process.stderr.close()
 
             self.process = None
-            self.mock_port = None
-            self.user_port = None
+
+        for port in (self.mock_port, self.user_port):
+            if port is not None:
+                Path(port).unlink(missing_ok=True)
+
+        self.mock_port = None
+        self.user_port = None
